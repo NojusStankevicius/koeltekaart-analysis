@@ -209,8 +209,7 @@ python docs/dashboard/build.py --page noodstroom --standalone   # open noodstroo
 - **Candidates**: the city register's 40 Huizen van de Wijk and 144 Buurtkamers. Buurtkamers can be
   switched off under *Sites*, and any site can be excluded.
 - **Walking distance** runs to 3 km. Catchments ship as uint16 grid index and uint16 tens of metres.
-- **Plan**: its size is shown against 93, one per 10,000 residents. *Auto-pick up to n* tops the
-  plan up greedily (shift-click ± steps by 10). A point's detail shows how many residents have it as
+- **Plan**: *Auto-pick up to n* (default 93, one per 10,000 residents) tops the plan up greedily (shift-click ± steps by 10). A point's detail shows how many residents have it as
   their nearest point.
 - **Rank by** residents, 65+ or frailty-weighted, within the chosen walk or by the 300 m–3 km average.
 - EN/NL as on the AC page. The plan and settings are kept in `localStorage` only.

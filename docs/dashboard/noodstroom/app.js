@@ -13,7 +13,7 @@ const FW = new Float64Array(N);
 let TOT = 0, TOT_ELD = 0;
 for(let i = 0; i < N; i++){ const f = BU[G.bu[i]] && BU[G.bu[i]].frail; FW[i] = G.pop[i] * (f == null ? 1 : f / T.city_frail);
   TOT += G.pop[i]; TOT_ELD += G.eld[i]; }
-/* The national working assumption: one noodsteunpunt per 10,000 residents. */
+/* Auto-pick's default size: the national working assumption of one noodsteunpunt per 10,000 residents. */
 const TARGET = Math.round(TOT / 10000);
 
 /* ---- language: English or Dutch, from ?lang=, else the last choice in this browser ------------ */
@@ -236,7 +236,7 @@ function kpis(){
     tile(t(`Point within ${km(state.thr)}`, `Punt binnen ${km(state.thr)}`), pct(p.after / TOT), t(`${fmt(p.after)} of ${fmt(TOT)} residents`, `${fmt(p.after)} van ${fmt(TOT)} inwoners`)),
     tile(t("Aged 65+ reached", "65-plussers bereikt"), pct(p.eld / TOT_ELD), t(`${fmt(TOT_ELD - p.eld)} not reached`, `${fmt(TOT_ELD - p.eld)} niet bereikt`)),
     tile(t("Residents per point", "Inwoners per punt"), n ? fmt(p.after / n) : "—", n ? t(`busiest ${fmt(maxLoad)}`, `drukste ${fmt(maxLoad)}`) : ""),
-    `<button type="button" class="kpi" id="kpiplan"><div class="kl">Plan</div><div class="kv">${n} / ${TARGET}</div><div class="ks">${t("1 per 10,000 residents", "1 per 10.000 inwoners")}</div></button>`
+    `<button type="button" class="kpi" id="kpiplan"><div class="kl">Plan</div><div class="kv">${n} ${n === 1 ? t("point", "punt") : t("points", "punten")}</div><div class="ks">${n ? t("Open plan", "Plan openen") : t("Add candidates", "Kandidaten toevoegen")}</div></button>`
   ].join("");
   document.getElementById("kpiplan").onclick = () => { state.tab = "plan"; state.sel = null; render(); };
 }
@@ -333,7 +333,6 @@ function summaryMarkdown(){
   return [t(`## Emergency power points: ${p.steps.length} sites`, `## Noodstroompunten: ${p.steps.length} locaties`), ``,
     t(`${fmt(p.after)} residents (${pct(p.after / TOT)}), ${fmt(p.eld)} of them aged 65+, are within ${thr} on foot of a point. ${fmt(TOT - p.after)} are not.`,
       `${fmt(p.after)} inwoners (${pct(p.after / TOT)}), van wie ${fmt(p.eld)} 65-plussers, wonen binnen ${thr} lopen van een punt. ${fmt(TOT - p.after)} niet.`), ``,
-    t(`National working assumption: 1 point per 10,000 residents, ${TARGET} for Amsterdam.`, `Landelijk uitgangspunt: 1 punt per 10.000 inwoners, ${TARGET} voor Amsterdam.`), ``,
     t(`| # | Site | Address | Adds | Nearest for |`, `| # | Locatie | Adres | Erbij | Dichtstbij voor |`), `|---:|---|---|---:|---:|`,
     ...p.steps.map((x, i) => `| ${i + 1} | ${x.s.name} | ${x.s.address} | ${fmt(x.gain.people)} | ${fmt(L[i])} |`)].join("\n");
 }
