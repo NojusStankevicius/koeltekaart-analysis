@@ -15,8 +15,8 @@ time, so the dashboard cannot drift from the notebook. Re-run section 19, then r
 
 The AC-grant page reuses this stylesheet, adds `ac/style.html`, and also inlines
 `data/processed/ac_grant.json` (notebook section 20) as `DA`.
-The emergency-power page (`noodstroom/`) reuses both stylesheets and the same two data files:
-its candidates are ac_grant.json's buurthuizen and OSM community centres.
+The emergency-power page (`noodstroom/`) reuses both stylesheets and inlines
+`data/processed/noodstroom.json` (notebook section 22) as `NS`.
 
 `index.html` is what gets published as the Artifact. Published without the standalone
 wrapper: the Artifact host supplies the document skeleton itself.
@@ -28,6 +28,7 @@ HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
 DATA = ROOT / "data" / "processed" / "dashboard.json"
 AC_DATA = ROOT / "data" / "processed" / "ac_grant.json"
+NOOD_DATA = ROOT / "data" / "processed" / "noodstroom.json"
 
 SKELETON = (
     '<!doctype html><html><head><meta charset=utf8>'
@@ -43,14 +44,15 @@ def build(standalone=False, page="main"):
         raise SystemExit(f"{DATA} is missing - run notebook section 19 first")
     data = "<script>\nconst D = " + DATA.read_text().strip() + ";"
     if page in ("ac", "noodstroom"):
-        if not AC_DATA.exists():
-            raise SystemExit(f"{AC_DATA} is missing - run notebook section 20 first")
+        extra, name, section = {"ac": (AC_DATA, "DA", 20), "noodstroom": (NOOD_DATA, "NS", 22)}[page]
+        if not extra.exists():
+            raise SystemExit(f"{extra} is missing - run notebook section {section} first")
         src = HERE / page
         title = {"ac": "AC Grant Siting", "noodstroom": "Emergency Power Points"}[page]
         style = (HERE / "style.html").read_text().replace(
             "<title>Cooling Place Coverage</title>", f"<title>{title}</title>")
         parts = [style, (HERE / "ac" / "style.html").read_text(), (src / "markup.html").read_text(),
-                 data, "const DA = " + AC_DATA.read_text().strip() + ";",
+                 data, f"const {name} = " + extra.read_text().strip() + ";",
                  (src / "app.js").read_text(), "</script>"]
     else:
         src = HERE

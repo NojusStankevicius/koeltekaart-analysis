@@ -197,19 +197,20 @@ python docs/dashboard/build.py --page ac --standalone   # open ac/standalone.htm
 
 ## The emergency power page (`noodstroom/`)
 
-A third page, published at `/noodstroom/`, plans emergency power points in buurthuizen (decision 33).
-It reuses `style.html` and `ac/style.html`, adds `noodstroom/markup.html` and `noodstroom/app.js`, and
-inlines the same `dashboard.json` and `ac_grant.json` as the AC page.
+A third page, published at `/noodstroom/`, plans emergency power points in buurthuizen (decisions 33
+and 34). It reuses `style.html` and `ac/style.html`, adds `noodstroom/markup.html` and
+`noodstroom/app.js`, and inlines `data/processed/noodstroom.json` (notebook section 22) as `NS`.
 
 ```bash
 python docs/dashboard/build.py --page noodstroom --standalone   # open noodstroom/standalone.html
 ```
 
-- **There are no existing points**, so coverage starts at 0. Koelteplekken are not shown.
-- **Candidates**: the koeltekaart's buurthuizen and, unless switched off under *Sites*, the OSM
-  community centres. Any site can be excluded.
-- **Plan**: the size is shown against 93, one per 10,000 residents. *Auto-pick up to n* tops up the
-  plan greedily (shift-click ± steps by 10). Each point shows what it added and how many residents
-  have it as their nearest point.
-- **Rank by** residents, 65+ or frailty-weighted, within the chosen walk or by the 300 m–1.5 km average.
+- **There are no existing points**, so coverage starts at 0.
+- **Candidates**: the city register's 40 Huizen van de Wijk and 144 Buurtkamers. Buurtkamers can be
+  switched off under *Sites*, and any site can be excluded.
+- **Walking distance** runs to 3 km. Catchments ship as uint16 grid index and uint16 tens of metres.
+- **Plan**: its size is shown against 93, one per 10,000 residents. *Auto-pick up to n* tops the
+  plan up greedily (shift-click ± steps by 10). A point's detail shows how many residents have it as
+  their nearest point.
+- **Rank by** residents, 65+ or frailty-weighted, within the chosen walk or by the 300 m–3 km average.
 - EN/NL as on the AC page. The plan and settings are kept in `localStorage` only.

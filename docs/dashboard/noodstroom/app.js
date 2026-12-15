@@ -1,20 +1,12 @@
 /* Emergency power points page. Where should Amsterdam put its noodstroompunten, if they go in
    buurthuizen? There are none today, so the network starts empty and a site is worth the residents
-   within walking distance that no point in the plan reaches yet (decision 33).
-   D is dashboard.json, DA is ac_grant.json (for the buurthuis list and the OSM community centres). */
-const T = D.totals, G = D.grid, N = G.x.length, BU = D.buurten, VEN = D.venues;
+   within walking distance that no point in the plan reaches yet (decisions 33, 34).
+   D is dashboard.json, NS is noodstroom.json: the city's buurthuizen with catchments to 3 km. */
+const T = D.totals, G = D.grid, N = G.x.length, BU = D.buurten;
 
-function packed(R){
-  const b = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
-  const cb = b(R.cell);
-  return {cell: new Uint16Array(cb.buffer, 0, cb.length / 2), d10: b(R.d10)};
-}
-function unpack(R, k, P){
-  const a = R.off[k], z = R.off[k+1], d = new Uint16Array(z - a);
-  for(let j = 0; j < d.length; j++) d[j] = P.d10[a + j] * 10;
-  return {cells: P.cell.subarray(a, z), d};
-}
-const PO = packed(D.orgs), PR = packed(D.reach);
+/* Catchments: grid index and walk in tens of metres, both uint16. */
+const u16 = s => { const b = Uint8Array.from(atob(s), ch => ch.charCodeAt(0)); return new Uint16Array(b.buffer, 0, b.length / 2); };
+const RC = u16(NS.reach.cell), RD10 = u16(NS.reach.d10), MAXD = NS.max;
 
 /* Frailty-weighted residents: each square scaled by its buurt's frail-health rate against the city. */
 const FW = new Float64Array(N);
@@ -32,15 +24,12 @@ let LANG = (() => { const q = new URLSearchParams(location.search).get("lang");
 const t = (en, nl) => LANG === "nl" ? nl : en;
 const LOC = () => t("en-GB", "nl-NL");
 
-/* ---- the candidates: the koeltekaart's buurthuizen, then OSM community centres --------------- */
-const SITES = [], seenSite = new Set();
-D.orgs.site.forEach((site, k) => { const o = DA.orgs[k];
-  if(o.type !== "community_center" || seenSite.has(site)) return; seenSite.add(site);
-  SITES.push({id: "n" + k, name: o.name, pool: "network", x: VEN[site].x, y: VEN[site].y, ...unpack(D.orgs, k, PO)}); });
-DA.osm_cc.forEach(k => { const c = D.candidates[k];
-  SITES.push({id: "c" + k, name: c.name, pool: "osm", x: c.x, y: c.y, ...unpack(D.reach, k, PR)}); });
+/* ---- the candidates: the city's Huizen van de Wijk and Buurtkamers -------------------------- */
+const SITES = NS.sites.map((s, k) => { const a = NS.reach.off[k], z = NS.reach.off[k+1], d = new Uint16Array(z - a);
+  for(let j = 0; j < d.length; j++) d[j] = RD10[a + j] * 10;
+  return {...s, id: "b" + k, cells: RC.subarray(a, z), d}; });
 const SITE = new Map(SITES.map(s => [s.id, s]));
-const subOf = s => s.pool === "network" ? "Buurthuis" : t("Community centre", "Buurtcentrum");
+const subOf = s => s.kind === "huis" ? "Huis van de Wijk" : "Buurtkamer";
 
 const fmt = n => Math.round(n).toLocaleString(LOC());
 const dec1 = v => v.toLocaleString(LOC(), {minimumFractionDigits: 1, maximumFractionDigits: 1});
@@ -49,25 +38,25 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const km = m => m >= 1000 ? (m/1000).toLocaleString(LOC()) + " km" : m + " m";
 /* The walk-averaged value: area under value-against-distance, divided by the span (trapezoidal,
    because the distances are uneven), as in the coverage dashboard. */
-const ROBUST_T = [300, 500, 750, 1000, 1500];
+const ROBUST_T = [300, 500, 750, 1000, 1500, 2000, 3000];
 const trapz = v => { let a = 0;
   for(let i = 0; i < ROBUST_T.length - 1; i++) a += (v[i] + v[i+1]) / 2 * (ROBUST_T[i+1] - ROBUST_T[i]);
   return a / (ROBUST_T[ROBUST_T.length-1] - ROBUST_T[0]); };
 
 /* ---- state, remembered in this browser ----------------------------------------------------- */
-const STORE = "noodstroom-v1";
+const STORE = "noodstroom-v2";
 const METRICS = ["people", "eld", "frail"];
 const state = {thr: 1000, metric: "people", sort: "at", plan: [], autoN: TARGET,
-  tab: "cands", sel: null, hover: null, excl: new Set(), osm: true};
+  tab: "cands", sel: null, hover: null, excl: new Set(), kamer: true};
 try { const s = JSON.parse(localStorage.getItem(STORE) || "null");
-  if(s){ Object.assign(state, {excl: new Set(s.excl || []), osm: s.osm !== false,
+  if(s){ Object.assign(state, {excl: new Set(s.excl || []), kamer: s.kamer !== false,
     plan: (s.plan || []).filter(id => SITE.has(id)), autoN: s.autoN || TARGET,
     sort: s.sort === "avg" ? "avg" : "at", metric: METRICS.includes(s.metric) ? s.metric : "people",
-    thr: s.thr >= 200 && s.thr <= 1500 ? s.thr : 1000}); } } catch(e) {}
-function save(){ try { localStorage.setItem(STORE, JSON.stringify({excl: [...state.excl], osm: state.osm,
+    thr: s.thr >= 200 && s.thr <= MAXD ? s.thr : 1000}); } } catch(e) {}
+function save(){ try { localStorage.setItem(STORE, JSON.stringify({excl: [...state.excl], kamer: state.kamer,
   plan: state.plan, autoN: state.autoN, sort: state.sort, metric: state.metric, thr: state.thr})); } catch(e) {} }
 
-const inPool = s => s.pool !== "osm" || state.osm;
+const inPool = s => s.kind === "huis" || state.kamer;
 const isCandidate = s => inPool(s) && !state.excl.has(s.id);
 const inPlan = id => state.plan.includes(id);
 const prunePlan = () => { state.plan = state.plan.filter(id => isCandidate(SITE.get(id))); };
@@ -75,7 +64,7 @@ const nCands = () => SITES.filter(isCandidate).length;
 
 /* ---- the model ----------------------------------------------------------------------------- */
 const memo = new Map();
-const statusKey = () => JSON.stringify([[...state.excl].sort(), state.osm]);
+const statusKey = () => JSON.stringify([[...state.excl].sort(), state.kamer]);
 const ZERO = new Uint8Array(N);
 function coverAt(t, plan = state.plan){
   if(!plan.length) return ZERO;
@@ -141,25 +130,6 @@ function loads(){
   for(let i = 0; i < N; i++) if(who[i] >= 0) load[who[i]] += G.pop[i];
   memo.set(k, load); return load;
 }
-function overlapWithPlan(s){
-  let best = null;
-  for(const id of state.plan){ const f = SITE.get(id), set = new Set();
-    for(let j = 0; j < f.cells.length; j++) if(f.d[j] <= state.thr) set.add(f.cells[j]);
-    let p = 0; for(let j = 0; j < s.cells.length; j++){ const i = s.cells[j]; if(s.d[j] <= state.thr && set.has(i)) p += G.pop[i]; }
-    if(p > 0 && (!best || p > best.p)) best = {name: f.name, p}; }
-  return best;
-}
-/* One line on why a site is where it is. */
-function reason(s, r){
-  if(state.excl.has(s.id)) return t("Excluded", "Uitgesloten");
-  if(!r) return "";
-  if(r.alone.people === 0) return t(`No Amsterdam residents within ${km(state.thr)}`, `Geen Amsterdamse inwoners binnen ${km(state.thr)}`);
-  if(r.at.people === 0) return t("Already reached by the plan", "Al bereikt door het plan");
-  const ov = overlapWithPlan(s);
-  if(ov && r.at.people < 0.8 * r.alone.people) return t(`Overlaps ${ov.name}`, `Overlapt met ${ov.name}`);
-  return "";
-}
-
 /* ---- palette ------------------------------------------------------------------------------- */
 const TOKENS = ["--ground","--panel","--sunk","--ink","--ink-2","--ink-3","--line","--line-2","--blue","--orange","--mute","--grid-base","--plan"];
 let P = {};
@@ -224,8 +194,8 @@ function drawOverlay(){
   for(const r of R){
     const s = r.s, hot = state.hover === s.id || state.sel === s.id, zero = r.v <= 0;
     const x = px(s.x).toFixed(1), y = py(s.y).toFixed(1);
-    parts.push(`<circle class="site" data-s="${s.id}" cx="${x}" cy="${y}" r="${hot ? 6 : s.pool === "osm" ? 3 : 4.2}" fill="${P["--panel"]}"
-      stroke="${zero ? P["--mute"] : P["--orange"]}" stroke-width="${hot ? 2.4 : s.pool === "osm" ? 1.2 : 1.8}"/>`);
+    parts.push(`<circle class="site" data-s="${s.id}" cx="${x}" cy="${y}" r="${hot ? 6 : s.kind === "huis" ? 4.2 : 3}" fill="${P["--panel"]}"
+      stroke="${zero ? P["--mute"] : P["--orange"]}" stroke-width="${hot ? 2.4 : s.kind === "huis" ? 1.8 : 1.2}"/>`);
   }
   state.plan.forEach((id, i) => { const s = SITE.get(id), hot = state.hover === id || state.sel === id;
     const x = px(s.x).toFixed(1), y = py(s.y).toFixed(1), big = state.plan.length < 40 || hot;
@@ -289,7 +259,7 @@ function inspector(){
     + (state.sel ? detailHTML() : state.tab === "cands" ? candHTML() : state.tab === "plan" ? planHTML() : statusHTML());
   bindPanel(el);
 }
-const avgLabel = () => t(`Walk average, 300 m–${km(1500)}`, `Loopgemiddelde, 300 m–${km(1500)}`);
+const avgLabel = () => t(`Walk average, 300 m–${km(MAXD)}`, `Loopgemiddelde, 300 m–${km(MAXD)}`);
 const sortLabel = () => state.sort === "avg" ? avgLabel() : t(`Within ${km(state.thr)}`, `Binnen ${km(state.thr)}`);
 const metricLabel = m => ({people: t("Residents", "Inwoners"), eld: t("Aged 65+", "65-plussers"), frail: t("Frailty-weighted", "Kwetsbaarheidsgewogen")})[m];
 function candHTML(){
@@ -299,14 +269,14 @@ function candHTML(){
         <select id="sort" aria-label="${t("Rank by", "Rangschik op")}">
         <option value="at"${state.sort === "at" ? " selected" : ""}>${t("Within", "Binnen")} ${km(state.thr)}</option>
         <option value="avg"${state.sort === "avg" ? " selected" : ""}>${avgLabel()}</option></select></label></div>
-    <div class="scroll">${R.length ? R.map(r => { const why = reason(r.s, r);
+    <div class="scroll">${R.length ? R.map(r => {
       return `<div class="row${r.v > 0 ? "" : " nogain"}" data-s="${r.s.id}" tabindex="0" role="button">${addBtn(r.s.id)}
-        <div><div class="rn">${esc(r.s.name)}</div><div class="rm">${esc(why || subOf(r.s))}</div></div>
+        <div><div class="rn">${esc(r.s.name)}</div><div class="rm">${esc(subOf(r.s))}</div></div>
         <div><div class="rv">${r.v > 0 ? fmt(r.v) : "—"}</div><div class="rb"><i style="width:${(Math.max(0, r.v) / top * 100).toFixed(1)}%"></i></div></div></div>`; }).join("")
       : `<p class="empty">${t("No candidates left.", "Geen kandidaten meer.")}</p>`}</div>`;
 }
 function planHTML(){
-  const p = planStats(), L = loads(), kv = (k, v, c = "") => `<tr${c ? ` class="${c}"` : ""}><td>${k}</td><td>${v}</td></tr>`;
+  const p = planStats(), kv = (k, v, c = "") => `<tr${c ? ` class="${c}"` : ""}><td>${k}</td><td>${v}</td></tr>`;
   return `<div class="plansum"><table class="kvt"><tbody>
       ${kv(t(`Point within ${km(state.thr)}`, `Punt binnen ${km(state.thr)}`), `${pct(p.after / TOT)}`, "strong")}
       ${kv(t("Residents reached", "Inwoners bereikt"), fmt(p.after))}${kv(t("Aged 65+", "65-plussers"), fmt(p.eld))}
@@ -315,11 +285,11 @@ function planHTML(){
         <button type="button" class="textbtn" id="nminus" aria-label="${t("Fewer", "Minder")}">−</button><b>${state.autoN}</b>
         <button type="button" class="textbtn" id="nplus" aria-label="${t("More", "Meer")}">+</button>
         <span class="muted">${metricLabel(state.metric).toLowerCase()}, ${sortLabel().toLowerCase()}</span><button type="button" class="btn" id="auto">${t("Pick", "Kies")}</button></div></div>
-    <div class="planhead"><span>${t(`In order added · adds · nearest for`, `Op volgorde · erbij · dichtstbij voor`)}</span><span>
+    <div class="planhead"><span>${t(`In order added · adds within ${km(state.thr)}`, `Op volgorde · erbij binnen ${km(state.thr)}`)}</span><span>
       ${state.plan.length ? `<button type="button" class="textbtn" id="copy">${t("Copy summary", "Kopiëren")}</button><button type="button" class="textbtn" id="clear">${t("Clear", "Wissen")}</button>` : ""}
       <span id="copied" class="muted"></span></span></div>
     <div class="scroll">${p.steps.length ? p.steps.map((x, i) => `<div class="row in-plan" data-s="${x.s.id}" tabindex="0" role="button">
-        <span class="rk">${i + 1}</span><div><div class="rn">${esc(x.s.name)}</div><div class="rm">${esc(subOf(x.s))} · ${t("nearest for", "dichtstbij voor")} ${fmt(L[i])}</div></div>
+        <span class="rk">${i + 1}</span><div><div class="rn">${esc(x.s.name)}</div><div class="rm">${esc(subOf(x.s))}</div></div>
         <div class="rv">+${fmt(val(x.gain))}</div></div>`).join("")
       : `<p class="empty">${t("Add sites from Candidates, or auto-pick.", "Voeg locaties toe uit Kandidaten, of kies automatisch.")}</p>`}</div>`;
 }
@@ -327,17 +297,18 @@ function detailHTML(){
   const s = SITE.get(state.sel), r = rows().find(x => x.s.id === s.id), st = planStats().steps.find(x => x.s.id === s.id);
   const kv = (k, v, c = "") => `<tr${c ? ` class="${c}"` : ""}><td>${k}</td><td>${v}</td></tr>`;
   const alone = gainOf(s, state.thr, ZERO);
-  const back = TABS.find(x => x[0] === state.tab)[1](), why = reason(s, r), ok = isCandidate(s);
+  const back = TABS.find(x => x[0] === state.tab)[1](), ok = isCandidate(s);
   const per = ROBUST_T.map(t => val(gainOf(s, t, inPlan(s.id) ? coverAt(t, state.plan.filter(id => id !== s.id)) : coverAt(t))));
   const mx = Math.max(1, ...per);
   const li = state.plan.indexOf(s.id);
   return `<button class="back" type="button" id="back">← ${back}</button><div class="scroll"><div class="detail">
-    <h2>${esc(s.name)}</h2><div class="meta">${esc(subOf(s))}${why ? ` · ${esc(why)}` : ""}</div>
+    <h2>${esc(s.name)}</h2><div class="meta">${esc(subOf(s))} · ${esc(s.address)}</div>
     ${ok ? `<button type="button" class="primary${inPlan(s.id) ? " on" : ""}" data-add="${s.id}">${inPlan(s.id) ? t("Remove from plan", "Uit plan halen") : t("Add to plan", "Aan plan toevoegen")}</button>` : ""}
     <div class="sec"><h3>${t("Within", "Binnen")} ${km(state.thr)}</h3><table class="kvt"><tbody>
       ${kv(t("Residents in reach", "Inwoners binnen bereik"), fmt(alone.people), "strong")}${kv(t("Aged 65+", "65-plussers"), fmt(alone.eld), "sub")}${kv(t("Frailty-weighted", "Kwetsbaarheidsgewogen"), fmt(alone.frail), "sub")}
       ${ok ? kv(st ? t("Added to the plan", "Toegevoegd aan het plan") : t("Adds to the current plan", "Voegt toe aan het huidige plan"), fmt(val(st ? st.gain : r.at))) : ""}
       ${li >= 0 ? kv(t("Nearest point for", "Dichtstbijzijnde punt voor"), fmt(loads()[li])) : ""}</tbody></table></div>
+    ${s.also.length ? `<div class="sec"><h3>${t("Also at this address", "Ook op dit adres")}</h3><p>${s.also.map(esc).join("<br>")}</p></div>` : ""}
     ${ok ? `<div class="sec"><h3>${inPlan(s.id) ? t("Lost if removed, by walking distance", "Verlies bij verwijderen, per loopafstand") : t("Adds, by walking distance", "Voegt toe, per loopafstand")}</h3><table class="curve"><tbody>${ROBUST_T.map((t, i) =>
       `<tr${t === state.thr ? ' class="now"' : ""}><th scope="row">${km(t)}</th><td class="b"><i style="width:${(per[i] / mx * 100).toFixed(1)}%"></i></td><td class="n">${fmt(per[i])}</td></tr>`).join("")}
       <tr class="avg"><th scope="row" colspan="2">${t("Average", "Gemiddelde")}</th><td class="n">${fmt(trapz(per))}</td></tr></tbody></table></div>` : ""}
@@ -349,11 +320,11 @@ function statusHTML(){
   const row = s => `<div class="statusrow${state.excl.has(s.id) ? " changed" : ""}"><div class="rn" data-open="${s.id}">${esc(s.name)}</div><span></span>
     <label><input type="checkbox" data-ex="${s.id}"${state.excl.has(s.id) ? " checked" : ""}> ${t("Exclude", "Uitsluiten")}</label></div>`;
   const grp = (h, l) => `<div class="grouphead">${h} (${l.length})</div>` + l.sort((a, b) => a.name.localeCompare(b.name)).map(row).join("");
-  const n = state.excl.size;
-  return `<div class="listhead"><label class="toggle"><input type="checkbox" id="osm"${state.osm ? " checked" : ""}> ${t("OSM community centres", "OSM-buurtcentra")} (${DA.osm_cc.length})</label>
+  const n = state.excl.size, kamers = SITES.filter(s => s.kind === "kamer");
+  return `<div class="listhead"><label class="toggle"><input type="checkbox" id="kamer"${state.kamer ? " checked" : ""}> Buurtkamers (${kamers.length})</label>
       ${n ? `<button type="button" class="textbtn" id="reset">${t("Reset", "Herstel")} ${n}</button>` : ""}</div>
-    <div class="scroll">${grp(t("Buurthuizen on the koeltekaart", "Buurthuizen op de koeltekaart"), SITES.filter(s => s.pool === "network"))}
-      ${state.osm ? grp(t("OSM community centres", "OSM-buurtcentra"), SITES.filter(s => s.pool === "osm")) : ""}</div>`;
+    <div class="scroll">${grp("Huizen van de Wijk", SITES.filter(s => s.kind === "huis"))}
+      ${state.kamer ? grp("Buurtkamers", kamers) : ""}</div>`;
 }
 
 /* The plan as Markdown, for a proposal. */
@@ -363,10 +334,8 @@ function summaryMarkdown(){
     t(`${fmt(p.after)} residents (${pct(p.after / TOT)}), ${fmt(p.eld)} of them aged 65+, are within ${thr} on foot of a point. ${fmt(TOT - p.after)} are not.`,
       `${fmt(p.after)} inwoners (${pct(p.after / TOT)}), van wie ${fmt(p.eld)} 65-plussers, wonen binnen ${thr} lopen van een punt. ${fmt(TOT - p.after)} niet.`), ``,
     t(`National working assumption: 1 point per 10,000 residents, ${TARGET} for Amsterdam.`, `Landelijk uitgangspunt: 1 punt per 10.000 inwoners, ${TARGET} voor Amsterdam.`), ``,
-    t(`| # | Site | Type | Adds | Nearest for |`, `| # | Locatie | Type | Erbij | Dichtstbij voor |`), `|---:|---|---|---:|---:|`,
-    ...p.steps.map((x, i) => `| ${i + 1} | ${x.s.name} | ${subOf(x.s)} | ${fmt(x.gain.people)} | ${fmt(L[i])} |`), ``,
-    t(`Walking distance over the street network. Candidates: buurthuizen on the koeltekaart and community centres in OpenStreetMap; none has been checked for a generator or a grid connection.`,
-      `Loopafstand over het stratennet. Kandidaten: buurthuizen op de koeltekaart en buurtcentra uit OpenStreetMap; geen enkele is gecontroleerd op een aggregaat of aansluiting.`)].join("\n");
+    t(`| # | Site | Address | Adds | Nearest for |`, `| # | Locatie | Adres | Erbij | Dichtstbij voor |`), `|---:|---|---|---:|---:|`,
+    ...p.steps.map((x, i) => `| ${i + 1} | ${x.s.name} | ${x.s.address} | ${fmt(x.gain.people)} | ${fmt(L[i])} |`)].join("\n");
 }
 
 function bindPanel(el){
@@ -384,7 +353,7 @@ function bindPanel(el){
   el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => select(b.dataset.open));
   el.querySelectorAll("[data-ex]").forEach(cb => cb.onchange = () => {
     cb.checked ? state.excl.add(cb.dataset.ex) : state.excl.delete(cb.dataset.ex); prunePlan(); save(); render(); });
-  const osm = el.querySelector("#osm"); if(osm) osm.onchange = () => { state.osm = osm.checked; prunePlan(); save(); render(); };
+  const km_ = el.querySelector("#kamer"); if(km_) km_.onchange = () => { state.kamer = km_.checked; prunePlan(); save(); render(); };
   const sort = el.querySelector("#sort"); if(sort) sort.onchange = () => { state.sort = sort.value; save(); render(); };
   const met = el.querySelector("#metric"); if(met) met.onchange = () => { state.metric = met.value; save(); render(); };
   on("#reset", () => { state.excl.clear(); prunePlan(); save(); render(); });
@@ -401,11 +370,11 @@ function bindPanel(el){
 function select(id){ state.sel = id; state.hover = null; tip.style.opacity = 0; render(); }
 
 /* ---- header -------------------------------------------------------------------------------- */
-const THR_MARKS = [300, 500, 750, 1000, 1500];
+const THR_MARKS = [500, 1000, 1500, 2000, 3000];
 function toolbar(){
   document.getElementById("thrv").textContent = km(state.thr);
   const el = document.getElementById("ticks");
-  el.innerHTML = THR_MARKS.map(v => `<button type="button" data-t="${v}" style="left:${((v-200)/1300*100).toFixed(2)}%"
+  el.innerHTML = THR_MARKS.map(v => `<button type="button" data-t="${v}" style="left:${((v-200)/(MAXD-200)*100).toFixed(2)}%"
     aria-current="${state.thr === v}" aria-label="${km(v)}">${v >= 1000 ? (v/1000).toLocaleString(LOC()) + "k" : v}</button>`).join("");
   el.querySelectorAll("button").forEach(b => b.onclick = () => setThr(+b.dataset.t));
   staticText();
@@ -424,8 +393,8 @@ function staticText(){
   lab("#zin", t("Zoom in", "Inzoomen")); lab("#zout", t("Zoom out", "Uitzoomen")); lab("#zfit", t("Show the whole city", "Hele stad tonen"));
   const lb = $("#lang"); lb.textContent = t("NL", "EN"); lab("#lang", t("Nederlands", "English"));
   document.getElementById("foot").innerHTML = `<p>${t(
-    "Residents: CBS 100 m grid, 2025 · Buurthuizen: koeltekaartamsterdam.nl · Community centres: © OpenStreetMap contributors · Frail health: Klimaateffectatlas (CC BY 4.0)",
-    "Inwoners: CBS 100m-raster, 2025 · Buurthuizen: koeltekaartamsterdam.nl · Buurtcentra: © OpenStreetMap-bijdragers · Kwetsbare gezondheid: Klimaateffectatlas (CC BY 4.0)")}</p>`;
+    `Residents: CBS 100 m grid, 2025 · Buurthuizen: Gemeente Amsterdam, ${NS.read} · Walking network: © OpenStreetMap contributors · Frail health: Klimaateffectatlas (CC BY 4.0)`,
+    `Inwoners: CBS 100m-raster, 2025 · Buurthuizen: Gemeente Amsterdam, ${NS.read} · Loopnetwerk: © OpenStreetMap-bijdragers · Kwetsbare gezondheid: Klimaateffectatlas (CC BY 4.0)`)}</p>`;
 }
 function setThr(v){ state.thr = v; document.getElementById("thr").value = v; save(); render(); }
 function render(){ palette(); drawGrid(); drawOverlay(); legend(); kpis(); inspector(); toolbar(); }

@@ -1136,7 +1136,8 @@ the plan mechanics of the AC page. It adds no notebook section and needs no new 
 site is worth the residents within the walk that no planned point reaches yet. Koelteplekken do not
 count as coverage. Being a cool place says nothing about having power.
 
-**Candidates are buurthuizen only, for now.** That means the koeltekaart's 26 organisations of type
+**Candidates are buurthuizen only.** *Superseded by decision 34, which takes them from the city's
+register.* The first version used the koeltekaart's 26 organisations of type
 `community_center` (one per building) and the 132 OSM community centres from section 20 that are
 not one of those. The OSM pool is noisy. It includes scouting clubs, sports clubs and the Beurs van
 Berlage, so it can be switched off and any site excluded. No candidate has been checked for a
@@ -1146,15 +1147,37 @@ generator, a grid connection or a building that stays usable without power.
 for 930,340 residents. It sets the default for auto-pick and is shown against the plan's size. It
 is not a rule. The mayor has questioned whether that many is realistic.
 
-**Distance defaults to 1 km and stops at 1.5 km.** At about 10,000 residents a point, catchments are
-larger than a cooling place's, but catchments were computed only up to 1.5 km. A longer walk needs
-the network step re-run.
+**Distance defaults to 1 km.** At about 10,000 residents a point, catchments are larger than a
+cooling place's. The slider first stopped at 1.5 km; decision 34 extends it to 3 km.
 
 **Each planned point shows its load.** That is the residents for whom it is the nearest point in
 the plan. Coverage alone hides a point that would have to serve 19,000 people.
 
-With all 158 candidates and greedy picking at 1 km, 93 points reach 82.4% of residents. The last
-picks add under 200 each, so buurthuizen alone run out well before the city is covered.
+With those 158 candidates and greedy picking at 1 km, 93 points reached 82.4% of residents.
+
+## 34. The emergency-power candidates are the city's own buurthuizen, routed to 3 km
+
+Decision 33's candidates were not a list of buurthuizen. The koeltekaart's `community_center` type
+includes care homes, HvA Wibauthuis and a sports centre. OSM's `community_centre` tag includes
+scouting and sports clubs and the Beurs van Berlage. Section 22 replaces both with the gemeente's
+register of community facilities (*Maatschappelijke voorzieningen*, maps.amsterdam.nl, read 15 Dec
+2026), taking only its two buurthuis categories: **Huis van de wijk** (43) and **Buurtkamer** (149).
+
+**Only rows with an address count.** Six have none, among them Huis van de Wijk Sluisbuurt,
+Amstelkwartier 2 and Sloterdijk Stationskwartier. These are planned locations, not buildings anyone
+can go to, and are left out. Rows within 5 m of each other are one building, named after its Huis van
+de wijk if it has one. That merges two pairs, which leaves 184 buildings: 40 Huizen van de Wijk and
+144 Buurtkamers. Buurtkamers can be switched off on the page, for a plan of fewer, larger sites.
+
+**Catchments reach 3 km.** They are routed on the section 6 graph as 20b routes OBA branches, with
+walks shipped as uint16 tens of metres. With every building open, 93.8% of residents are within
+1 km, 98.9% within 1.5 km and all within 3 km.
+
+**Nothing is known about power.** The register says a building is a buurthuis, not whether it has a
+generator, a connection for one, or rooms that stay usable without power.
+
+With greedy picking at 1 km, 93 points reach 93.2% of residents. At 2 km, 50 points reach 99.8% and
+no remaining building adds anyone.
 
 ## Open questions
 

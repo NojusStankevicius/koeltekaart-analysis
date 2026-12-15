@@ -141,6 +141,18 @@ Amsterdam is postcodes 1000–1109 **plus 1380–1384** (Weesp, annexed 2022).
 Used by notebook section 21 (decision 32). Rows are organisations, not venues. Licence not
 recorded; credited as "Gemeente Amsterdam" in the dashboard footer.
 
+## `maatschappelijke_voorzieningen.geojson` — community facilities register
+
+| | |
+|---|---|
+| Source | Gemeente Amsterdam, Maatschappelijke Voorzieningen (`MAATSCHAPPELIJKE_VZN`), <https://maps.amsterdam.nl/open_geodata/geojson_lnglat.php?KAARTLAAG=MAATSCHAPPELIJKE_VZN&THEMA=maatschappelijke_voorzieningen> |
+| Retrieved | 15 Dec 2026 (the city updates it on the first Monday of each month) |
+| SHA-256 | `b3b638ccaaea409461166c6f3ff9eadecd65091e004d8171dcdf4aa4d78810ec` |
+| Contents | 1,462 facilities, WGS84 points: name, domain, category, kind, address, postcode, stadsdeel |
+
+Used by notebook section 22 (decision 34): its 43 *Huis van de wijk* and 149 *Buurtkamer* rows are
+the buurthuizen the emergency-power page plans with. Credited as "Gemeente Amsterdam".
+
 ## `kea/` — Klimaateffectatlas layers
 
 Ten national layers from the Klimaateffectatlas (KEA), retrieved 14 Sep 2026. Filenames are the

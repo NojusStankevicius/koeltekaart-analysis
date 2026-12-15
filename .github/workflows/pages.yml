@@ -10,6 +10,7 @@ on:
       - "docs/dashboard/**"
       - "data/processed/dashboard.json"
       - "data/processed/ac_grant.json"
+      - "data/processed/noodstroom.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch: {}
 
