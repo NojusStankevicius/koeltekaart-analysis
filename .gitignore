@@ -20,3 +20,5 @@ docs/dashboard/*.png
 docs/dashboard/*.mjs
 docs/dashboard/ac/index.html
 docs/dashboard/ac/standalone.html
+docs/dashboard/noodstroom/index.html
+docs/dashboard/noodstroom/standalone.html

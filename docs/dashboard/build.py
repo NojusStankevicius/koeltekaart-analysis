@@ -11,9 +11,12 @@ time, so the dashboard cannot drift from the notebook. Re-run section 19, then r
     python docs/dashboard/build.py            # -> docs/dashboard/index.html
     python docs/dashboard/build.py --standalone   # adds <html>/<body> for opening locally
     python docs/dashboard/build.py --page ac [--standalone]   # the AC-grant page -> ac/
+    python docs/dashboard/build.py --page noodstroom [--standalone]   # emergency power -> noodstroom/
 
 The AC-grant page reuses this stylesheet, adds `ac/style.html`, and also inlines
 `data/processed/ac_grant.json` (notebook section 20) as `DA`.
+The emergency-power page (`noodstroom/`) reuses both stylesheets and the same two data files:
+its candidates are ac_grant.json's buurthuizen and OSM community centres.
 
 `index.html` is what gets published as the Artifact. Published without the standalone
 wrapper: the Artifact host supplies the document skeleton itself.
@@ -39,13 +42,14 @@ def build(standalone=False, page="main"):
     if not DATA.exists():
         raise SystemExit(f"{DATA} is missing - run notebook section 19 first")
     data = "<script>\nconst D = " + DATA.read_text().strip() + ";"
-    if page == "ac":
+    if page in ("ac", "noodstroom"):
         if not AC_DATA.exists():
             raise SystemExit(f"{AC_DATA} is missing - run notebook section 20 first")
-        src = HERE / "ac"
+        src = HERE / page
+        title = {"ac": "AC Grant Siting", "noodstroom": "Emergency Power Points"}[page]
         style = (HERE / "style.html").read_text().replace(
-            "<title>Cooling Place Coverage</title>", "<title>AC Grant Siting</title>")
-        parts = [style, (src / "style.html").read_text(), (src / "markup.html").read_text(),
+            "<title>Cooling Place Coverage</title>", f"<title>{title}</title>")
+        parts = [style, (HERE / "ac" / "style.html").read_text(), (src / "markup.html").read_text(),
                  data, "const DA = " + AC_DATA.read_text().strip() + ";",
                  (src / "app.js").read_text(), "</script>"]
     else:
@@ -64,6 +68,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--standalone", action="store_true",
                    help="wrap in <html>/<body> so it opens as a local file")
-    p.add_argument("--page", choices=["main", "ac"], default="main")
+    p.add_argument("--page", choices=["main", "ac", "noodstroom"], default="main")
     a = p.parse_args()
     build(a.standalone, a.page)

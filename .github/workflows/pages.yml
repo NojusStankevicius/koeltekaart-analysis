@@ -35,9 +35,11 @@ jobs:
         run: |
           python3 docs/dashboard/build.py --standalone
           python3 docs/dashboard/build.py --standalone --page ac
-          mkdir -p _site/ac
+          python3 docs/dashboard/build.py --standalone --page noodstroom
+          mkdir -p _site/ac _site/noodstroom
           cp docs/dashboard/standalone.html _site/index.html
           cp docs/dashboard/ac/standalone.html _site/ac/index.html
+          cp docs/dashboard/noodstroom/standalone.html _site/noodstroom/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

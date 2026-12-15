@@ -1126,6 +1126,36 @@ appear under two register addresses, Muziekgebouw at Piet Heinkade 1 and 5 for e
 match the same OSM venue they are merged into it. When they don't, they are listed as separate
 candidates.
 
+## 33. Emergency power points start from nothing, in buurthuizen, at one per 10,000 residents
+
+The dashboard may also be used to plan *noodstroompunten*: places residents can walk to during a
+long power cut. The page `noodstroom/` (15 Dec 2026) reuses the walking network, the catchments and
+the plan mechanics of the AC page. It adds no notebook section and needs no new data.
+
+**There are no existing points.** Amsterdam has not published any, so coverage starts at 0 and a
+site is worth the residents within the walk that no planned point reaches yet. Koelteplekken do not
+count as coverage. Being a cool place says nothing about having power.
+
+**Candidates are buurthuizen only, for now.** That means the koeltekaart's 26 organisations of type
+`community_center` (one per building) and the 132 OSM community centres from section 20 that are
+not one of those. The OSM pool is noisy. It includes scouting clubs, sports clubs and the Beurs van
+Berlage, so it can be switched off and any site excluded. No candidate has been checked for a
+generator, a grid connection or a building that stays usable without power.
+
+**The target is the national working assumption** of one point per 10,000 residents, which is 93
+for 930,340 residents. It sets the default for auto-pick and is shown against the plan's size. It
+is not a rule. The mayor has questioned whether that many is realistic.
+
+**Distance defaults to 1 km and stops at 1.5 km.** At about 10,000 residents a point, catchments are
+larger than a cooling place's, but catchments were computed only up to 1.5 km. A longer walk needs
+the network step re-run.
+
+**Each planned point shows its load.** That is the residents for whom it is the nearest point in
+the plan. Coverage alone hides a point that would have to serve 19,000 people.
+
+With all 158 candidates and greedy picking at 1 km, 93 points reach 82.4% of residents. The last
+picks add under 200 each, so buurthuizen alone run out well before the city is covered.
+
 ## Open questions
 
 - **Ferry routing.** Adding ferry ways via `custom_filter`, or a fixed crossing penalty, would

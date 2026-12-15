@@ -194,3 +194,22 @@ python docs/dashboard/build.py --page ac --standalone   # open ac/standalone.htm
   (greedy, secondary), and *Copy summary* (Markdown: funded sites, and why each other site was not).
 - **Sites & AC**: correct AC status, exclude sites, and switch on the OSM community-centre pool.
   The plan and these settings are kept in `localStorage` only.
+
+## The emergency power page (`noodstroom/`)
+
+A third page, published at `/noodstroom/`, plans emergency power points in buurthuizen (decision 33).
+It reuses `style.html` and `ac/style.html`, adds `noodstroom/markup.html` and `noodstroom/app.js`, and
+inlines the same `dashboard.json` and `ac_grant.json` as the AC page.
+
+```bash
+python docs/dashboard/build.py --page noodstroom --standalone   # open noodstroom/standalone.html
+```
+
+- **There are no existing points**, so coverage starts at 0. Koelteplekken are not shown.
+- **Candidates**: the koeltekaart's buurthuizen and, unless switched off under *Sites*, the OSM
+  community centres. Any site can be excluded.
+- **Plan**: the size is shown against 93, one per 10,000 residents. *Auto-pick up to n* tops up the
+  plan greedily (shift-click ± steps by 10). Each point shows what it added and how many residents
+  have it as their nearest point.
+- **Rank by** residents, 65+ or frailty-weighted, within the chosen walk or by the 300 m–1.5 km average.
+- EN/NL as on the AC page. The plan and settings are kept in `localStorage` only.
